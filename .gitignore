@@ -552,7 +552,11 @@ FodyWeavers.xsd
 # Additional files built by Visual Studio
 
 # End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,visualstudio,c++,c
-App/FudeCode/.vscode
+# VS Code の個人設定（どのフォルダのものも共有しない）
+.vscode/
 
 # 内部メモ（提出物に含めない）
 PENDING_ISSUES.txt
+
+# macOS の Finder が作る表示設定ファイル
+.DS_Store
