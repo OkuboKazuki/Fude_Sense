@@ -34,7 +34,8 @@
 
 - iPad 版と Mac 版は **SwiftUI のマルチプラットフォームアプリ** として 1 つの Xcode プロジェクトにまとめ、画面・Metal の処理を共有する。
 - 違いはペン入力（UIKit / AppKit）と、一部の画面配置だけにする。
-- Swift から共通コア（C++）を呼ぶ方法は、Objective-C++ のラッパー、または Swift の C++ 相互運用のどちらかにする（要検討）。
+- Swift からは、共通コアの窓口になるクラス（`FudeEngine` など）を **1 つだけ** 呼ぶ。つなぎ目を小さくして、共通コアを直したときに Swift 側が壊れにくくする（7.4）。
+- Swift から共通コア（C++）を呼ぶ方法は、Swift の C++ 相互運用を第一候補とし、Objective-C++ のラッパーと比べて決める（要検討）。
 - Mac 版は、iPad アプリを Apple Silicon Mac でそのまま動かす方法（Designed for iPad）では作らない。この方法では液タブの筆圧・傾き（NSEvent のタブレットイベント）を受け取れないため。
 
 ---
@@ -45,7 +46,7 @@
 |---|---|---|---|
 | Models | 約 2,500 | 少 | 共通コアへ。Windows の型を置き換える |
 | Controllers（StrokeController） | 約 1,400 | 少 | 共通コアへ |
-| Controllers（AppController） | 同上に含む | 中 | UI 操作の部分は機種ごとに作るか、状態操作だけ共通にする（要検討） |
+| Controllers（AppController） | 同上に含む | 中 | 共通コアに入れず、機種ごとに作る（7.2） |
 | InkEngine（InkModel, にじみ計算） | 約 2,900 | 中 | 計算部分は共通コアへ。GPU 部分は機種ごとに作る |
 | Inputs（PenInputEvent） | 約 170 | 少 | `PenInputEvent` を共通の入力形式にする |
 | Views | 約 3,500 | **大** | 機種ごとに作り直す（SwiftUI + Metal） |
@@ -111,7 +112,9 @@
 
 - **にじみの計算**: `InkEngine/GpuSimulator.cpp` の HLSL コンピュートシェーダー（`kPropagationCS`、16×16 スレッド）を Metal Shading Language に書き直す。
 - **段階的に移す**: まず共通コアの CPU 版のにじみ計算で動かし、Metal 版の結果が CPU 版と同じになることを確かめてから切り替える。
-- **メモリの共有**: Apple Silicon は CPU と GPU がメモリを共有しているので、`MTLStorageMode.shared` のバッファを使い、Windows 版のような読み戻し（リードバック）をなくす。
+- **メモリの共有**: Apple Silicon は CPU と GPU がメモリを共有しているので、`MTLStorageMode.shared` のバッファを使い、Windows 版のような読み戻し（リードバック）をなくす。Windows 版の `UploadFromCpu`・`DownloadToPixelsRegion`・`DownloadInkAndWetRegion` にあたるコピーが要らなくなる。
+- **画面への表示**: Windows 版は Direct2D から GDI（`BitBlt`）を通して画面に出しているが、Apple 版は Metal から直接画面に出す。
+- **API による速さの差**: Direct3D 11 と Metal の差は小さく、API を変えるだけで速くなるわけではない。速さに効くのは、上の 2 つ（コピーと GDI がなくなること）と、機種の GPU の性能・発熱。
 - **合成**: 墨は和紙の色に乗算で合成する（Windows 版の `SRCAND` と同じ見た目にする）。
 - **フレームレート**: ProMotion（120Hz）の機種では 120fps、それ以外は 60fps を目標にする。
 - **解像度**: Retina 画面で、半紙の内部の解像度をどうするか（何 px にするか）を決める。保存する画像の解像度も決める（要検討）。
@@ -120,15 +123,73 @@
 
 ## 7. 共通コアの要件
 
+共通コアには「計算」だけを入れ、画面・入力機器・GPU・ファイルの選択画面は機種ごとに作る。
+
+### 7.1 進め方の方針（決定）
+
+**Windows 版のコードを少しずつ書き換えて共通コアを作る。** Windows 版のコードを Apple 版にコピーして別々に育てる方法は取らない。
+
+- コピーすると筆の計算が 2 つに分かれ、片方を直してももう片方には入らないので、機種によって書き味やアーカイブの形式がずれていく。
+- 書き換えると Windows 版を壊す可能性がある。共通コアは今 Windows 版が動いているコードを取り出したものなので、ファイルの移動・型の置き換え・`GpuInk` の分割で、ビルドが通らなくなったり、にじみの出方が変わったりしうる。また Mac では `.vcxproj` をビルドできないので、Mac だけで作業すると壊れたことに気づけない。
+- そこで、次の 4 つで Windows 版を守る。
+  1. **タグ**: 書き換えを始める前の Windows 版にタグ（例：`windows-v1.0`）を付け、いつでもその版をビルドし直せるようにする。
+  2. **小さなブランチ**: 1 回の作業を小さく分け（13.1 の 1 項目ずつ）、問題が出たときに原因を絞れるようにする。ブランチを長く使い続けない。
+  3. **自動ビルド**: GitHub Actions の Windows 環境で `.vcxproj` を自動ビルドし、コンパイルのエラーにすぐ気づけるようにする。
+  4. **正解データのテスト**: 運筆アーカイブをリプレイして、墨のバッファのハッシュ値が変更の前後で変わらないかを確かめる。ビルドは通るが動きが変わる、という壊れ方に気づくため。
+- ブランチは「戻る」ための仕組みで、「壊れていないか確かめる」仕組みではない。マージする前に、Windows でビルドして動かす。
+
+### 7.2 共通コアに入れるもの・入れないもの
+
+| ファイル | Windows への依存（現状） | 扱い |
+|---|---|---|
+| `InkEngine/InkModel.h`・`InkSnapshot.h` | なし | そのまま共通コアへ |
+| `Inputs/PenInputEvent.h` | `DWORD time` だけ | `uint64_t` にして共通コアへ |
+| `Models/AppEnums.h` | `wchar_t` の表示名だけ | 表示名を共通コアの外に出すか、UTF-8 にする |
+| `Models/MathUtils.h` | `RECT`・`POINT` | 共通コア用の `Rect`・`Point` を作る。`RECT` との変換は Windows 側に置く |
+| `Models/TrajectoryModel.*` | `DWORD` 45 か所・`RECT` 17 か所・`std::wstring` 12 か所 | 一番手間がかかる。アーカイブの読み書きを UTF-8 にする |
+| `Models/UndoHistory.*`・`AppState.h` | ほぼなし | 共通コアへ |
+| `InkEngine/GpuInk.*` | D3D11・D2D・GDI・`POINT` | 3 つに分ける（7.3） |
+| `InkEngine/ReplayInk.*` | `GpuInk` 経由 | `InkCanvas` を使うように変えて共通コアへ |
+| `Controllers/StrokeController.*` | 少し | 筆の計算の部分だけ共通コアへ |
+| `Controllers/AppController.*` | 52 か所（ダイアログ・保存など） | **共通コアに入れず、機種ごとに作る** |
+| `Views/`・`Services/`・Wintab などの入力 | 大 | Windows 側に残す |
+
+（依存の数は、`windows.h`・`DWORD`・`RECT`・`POINT`・`wchar_t` などを数えたもの。）
+
+### 7.3 `GpuInk` の分け方
+
+```text
+GpuInk（今）
+ ├─ InkCanvas（共通コア）      墨・水分のバッファ、スタンプ、カスレ、一画戻す用の控え、更新範囲
+ ├─ にじみの計算（窓口で差し替える）
+ │    ├─ CPU 版（共通コア）     今の PropagateInk_NoLock
+ │    ├─ D3D11 版（Windows）    今の GpuSimulator
+ │    └─ Metal 版（Apple）      新しく作る
+ └─ 画面への表示（機種ごと）     Windows: Direct2D + GDI ／ Apple: Metal のテクスチャ
+```
+
+- にじみの計算は「1 段階進める」「墨を書き込む」「読み出す」という共通の窓口（インターフェース）にする。
+- Windows 版は今と同じく「D3D11 が使えれば D3D11、使えなければ CPU」で動かす。
+- 墨の計算・にじみのスレッド・画面への表示が今は 1 つのクラスに混ざっているので、分けるときはロックの順番とタイミングを変えないように注意し、毎回 7.1 の正解データのテストで確かめる。
+
+### 7.4 Swift との窓口
+
+- Swift からは、共通コアの窓口になるクラス（`FudeEngine` など）だけを呼ぶ。共通コアの多くのクラスを Swift から直接呼ばない。
+- 窓口が受け渡すのは、`PenInputEvent`、筆の設定、墨の画素の更新範囲など、iPad 版の画面に必要なものに絞る。
+
+### 7.5 そのほかの要件
+
 - **Windows の型をなくす**: 共通コアでは `windows.h` を読み込まない。
   - `DWORD` → `uint32_t` / `uint64_t`
   - `RECT` / `POINT` → 自前の構造体
   - `BOOL` → `bool`
   - `wchar_t` / `WCHAR` の文字列 → UTF-8 の `std::string`（Windows 側で変換する）
-- **言語の規格**: C++17 にそろえる（現在は MSVC の既定の C++14）。
-- **ビルド**: Windows（MSVC）と Apple（Xcode / Clang）の両方でビルドできること。CMake を使うかどうかは要検討。
+- **言語の規格**: C++17 にそろえる（現在は `.vcxproj` に指定がなく、MSVC の既定の C++14）。`.vcxproj` の Debug と Release に `<LanguageStandard>stdcpp17</LanguageStandard>` を足す。
+  - 理由: Windows（MSVC）と Mac（Clang）で同じ版にそろえるため。また、`std::filesystem`（ファイルの場所を Windows と Mac で同じ書き方で扱える。`std::wstring` の置き換えに使う）、`std::string_view`、`std::optional` が使えるようになる。
+  - C++17 で削除された機能（`std::auto_ptr`、`std::random_shuffle` など）は今のコードでは使っていないので、ビルドが通らなくなる心配は小さい。新しい警告は出うるので、Windows で一度ビルドして確かめる。
+- **ビルド**: Windows（MSVC）と Apple（Xcode / Clang）の両方でビルドできること。最初は CMake を使わず、同じ `Core/` のファイルを `.vcxproj` と Xcode のプロジェクトの両方に登録する。ファイルが増えて登録の手間が大きくなったら CMake を考える。
 - **テスト**: 筆圧の平滑化・墨の消費・カスレの判定・アーカイブの読み書きは、画面がなくても試せる単体テストを用意する。同じ入力を与えたら、Windows でも Apple でも同じ結果になることを確かめる。
-- **作業の順番**: 共通化はまず Windows 上で進め、Windows 版が動くことを確かめてから Apple 版に取りかかる。
+- **作業の順番**: 共通化はまず Windows 版の中で進め、Windows 版が動くことを確かめてから Apple 版に取りかかる（13.1）。
 
 ---
 
@@ -202,6 +263,7 @@
 | Wacom 液タブ / ペンタブ（macOS 用ドライバ） | Mac 版の確認 | 要確認 |
 | Apple Developer Program（有料・年会費） | TestFlight や App Store での配布 | 自分の iPad で試すだけなら無料のアカウントでも可 |
 | Windows 環境（Parallels など） | Windows 版が壊れていないかの確認 | 要準備 |
+| GitHub Actions（Windows 環境） | `.vcxproj` の自動ビルド（7.1） | 要準備 |
 
 ### リポジトリの構成（決定）
 
@@ -233,13 +295,30 @@ Fude_Sense/
 
 | 段階 | 内容 | 終わりの目安 |
 |---|---|---|
-| 0. 準備 | Xcode を入れる、Windows の確認環境を用意する、書体を探し始める | 両方の環境でビルドできる |
-| 1. 共通コアの切り出し | Models / Controllers / InkEngine の計算部分から Windows の型をなくし、`Core/` に移す。単体テストを作る | Windows 版が今までどおり動き、テストが通る |
+| 0. 準備 | Xcode を入れる、Windows の確認環境を用意する、書体を探し始める。Windows 版にタグを付け、自動ビルドと正解データのテストを用意する（7.1） | 両方の環境でビルドでき、Windows 版を守る仕組みがそろう |
+| 1. 共通コアの切り出し | Models / Controllers / InkEngine の計算部分から Windows の型をなくし、`Core/` に移す。単体テストを作る（作業の順番は 13.1） | Windows 版が今までどおり動き、テストが通る |
 | 2. iPad で最小限の試作 | SwiftUI + CPU 版のにじみ計算で、Apple Pencil で半紙に書ける。重さを下げる仕組みを入れ、iPad Air (M4) で速さを測る | 筆圧・傾きで線の太さとカスレが変わる。iPad Air (M4) での速さが分かる |
 | 3. Metal 化 | にじみの計算を Metal に移す（段階 2 の測定結果を見て、必要なら行う） | CPU 版と同じ結果で、iPad Air (M4) で余裕を持って目標のフレームレートが出る |
 | 4. 機能をそろえる | お手本・硯・解析・リプレイ・保存などを移す | 4 章の表がすべて「同等」になる |
 | 5. Mac 版 | NSEvent の入力と Mac 向けの画面配置を追加する | 液タブで iPad 版と同じように書ける |
 | 6. 配布 | TestFlight、App Store に申請する | 公開 |
+
+### 13.1 段階 0〜1 の作業の順番
+
+ブランチは 1 項目ずつ作り、項目ごとに Windows でビルドと動作を確かめてからマージする。
+
+| 順 | 作業 | ねらい |
+|---|---|---|
+| 0 | Windows 版にタグを付ける。自動ビルドと正解データのテストを用意する | 書き換える前に安全網を作る |
+| 1 | C++17 にする | 1 行の変更で、MSVC の反応を見る |
+| 2 | 依存の少ないファイルから `windows.h` をなくす（`PenInputEvent`・`InkModel`・`AppEnums`） | 末端のファイルから直すと影響が小さい |
+| 3 | `MathUtils` に共通コア用の `Rect`・`Point` を作る | ほかのファイルの土台になる |
+| 4 | `TrajectoryModel` の型と文字列を置き換える | アーカイブを読み書きする部分なので、古いアーカイブを読めるかも確かめる |
+| 5 | `UndoHistory`・`AppState` | |
+| 6 | `GpuInk` を 3 つに分ける（数回に分ける） | 一番危ない作業。毎回、正解データのテストで確かめる |
+| 7 | `ReplayInk`・`StrokeController` の計算部分 | |
+| 8 | ファイルを `Core/` に移す（移動だけのコミットにする） | 中身の変更と移動を混ぜないと、変更が読みやすい |
+| 9 | `Apple/` で iPad 版を作り始める（段階 2） | |
 
 ---
 
@@ -249,11 +328,9 @@ Fude_Sense/
 - [ ] 正式に対応する一番性能の低い iPad の機種（10.1。iPadOS の最低バージョンと合わせて決める）
 - [ ] iPad Air (M4) での余裕を持った目標の具体的な値（10.1）
 - [ ] 筆圧に対応していないペン（Apple Pencil（USB-C）、Logitech Crayon など）で書いたときの動き
-- [ ] Swift と C++ をつなぐ方法（Objective-C++ のラッパーか、Swift の C++ 相互運用か）
-- [ ] ビルドシステム（CMake を入れるか、Visual Studio と Xcode をそれぞれ使うか）
+- [ ] Swift と C++ をつなぐ方法（第一候補は Swift の C++ 相互運用。Objective-C++ のラッパーと比べて決める）
 - [ ] 同梱する書体（楷書・教科書体・行書）とそのライセンス
 - [ ] iPad で消しゴムと一画戻すをどう操作するか（ジェスチャー、Pencil のダブルタップやスクイーズ）
 - [ ] 書き味の遅延とフレームレートの具体的な目標値
 - [ ] 半紙の内部解像度と、保存する画像の解像度
-- [ ] AppController を共通コアに入れるか、機種ごとに作るか
 - [ ] 有料で配布するか、無料で配布するか
