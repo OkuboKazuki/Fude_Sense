@@ -9,6 +9,12 @@ enum AppScreen {
     case studio
 }
 
+// 縦向きで半紙の上に開くサブウィンドウの種類。同時に開けるのは 1 つだけ
+enum SubWindowKind {
+    case menu       // 左上の機能のメニュー
+    case inkStone   // 右上の硯（墨池・磨り面・一画戻す・一画復元）
+}
+
 enum MenuTab: CaseIterable, Identifiable {
     case brush, paper, analysis, save, otehon
     var id: Self { self }
@@ -146,9 +152,12 @@ enum OtehonFont: CaseIterable, Identifiable {
 final class StudioState {
     var screen: AppScreen = .title
 
-    // 左のメニュー
+    // 左のメニュー（横向き）
     var isMenuOpen = true
     var tab: MenuTab = .brush
+
+    // 縦向きで開いているサブウィンドウ（nil なら何も開いていない）
+    var openWindow: SubWindowKind?
 
     // 筆
     var brush: BrushKind = .medium
@@ -185,6 +194,16 @@ final class StudioState {
     // お手本の候補（入力した文字を最大 8 文字まで）
     var otehonCandidates: [String] {
         Array(otehonText.filter { !$0.isWhitespace }.prefix(8)).map(String.init)
+    }
+
+    // サブウィンドウを開く。開いているものをもう一度押したら閉じる。
+    // 別のものを開くと、前のものは閉じる（同時に開くのは 1 つだけ）
+    func toggleWindow(_ kind: SubWindowKind) {
+        openWindow = (openWindow == kind) ? nil : kind
+    }
+
+    func closeWindow() {
+        openWindow = nil
     }
 
     // 升目を押したとき。選んでいる文字を置き、同じ文字ならもう一度で消す
