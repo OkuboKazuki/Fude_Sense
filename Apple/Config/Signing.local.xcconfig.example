@@ -1,0 +1,8 @@
+// このファイルをコピーして Signing.local.xcconfig という名前にし、自分の値を入れる。
+// Signing.local.xcconfig はコミットされない。
+
+// 自分の Team ID（10 文字の英数字）
+DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// Bundle Identifier の末尾に付ける文字（例：.taro）
+BUNDLE_ID_SUFFIX = .yourname

@@ -1,0 +1,15 @@
+// iPad 版のビルド設定のうち、メンバーごとに違う署名の設定をまとめるファイル。
+// 署名の設定はここでは空にしておき、各自が Signing.local.xcconfig で上書きする。
+// （Signing.local.xcconfig は .gitignore に入っているので、コミットされない）
+
+// 自分の Apple ID の Team ID（Xcode → Settings → Accounts で確かめる）
+DEVELOPMENT_TEAM =
+
+// Bundle Identifier はほかの人と重なってはいけないので、末尾に各自の名前などを付ける
+BUNDLE_ID_SUFFIX =
+PRODUCT_BUNDLE_IDENTIFIER = com.fudesense.FudeSense$(BUNDLE_ID_SUFFIX)
+
+CODE_SIGN_STYLE = Automatic
+
+// 各自の設定があれば読み込む（なくてもエラーにならない）
+#include? "Signing.local.xcconfig"

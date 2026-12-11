@@ -560,3 +560,9 @@ PENDING_ISSUES.txt
 
 # macOS の Finder が作る表示設定ファイル
 .DS_Store
+
+# iPad 版：各自の署名の設定（Team ID など）
+Apple/Config/Signing.local.xcconfig
+
+# iPad 版：ターミナルでビルドしたときの出力
+Apple/build/
