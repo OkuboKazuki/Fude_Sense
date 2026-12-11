@@ -1,7 +1,8 @@
 import SwiftUI
 
 // 右の硯パネル。Windows 版の InkStoneView.cpp にあたる。
-// 横向きでは右に縦に並べ、縦向きでは画面の下に横に並べる。
+// 横向きでは右に縦に並べる。縦向きでは、墨残量と硯は右上のボタンから開くサブウィンドウに移し、
+// 画面の下にはボタンだけを横に並べる。
 struct InkStonePanel: View {
     enum Arrangement { case vertical, horizontal }
 
@@ -19,15 +20,8 @@ struct InkStonePanel: View {
             }
             .padding(16)
         case .horizontal:
-            HStack(spacing: 14) {
-                VStack(spacing: 10) {
-                    InkBadge()
-                    InkStone()
-                }
-                .frame(width: 300)
-                VStack(spacing: 10) {
-                    buttons
-                }
+            VStack(spacing: 10) {
+                buttons
             }
             .padding(16)
         }
@@ -40,6 +34,59 @@ struct InkStonePanel: View {
             StoneButton(label: "↪ 一画復元", enabled: false) {}
         }
         StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
+    }
+}
+
+// 縦向きの右上。墨残量を小さく表示し、タップすると硯がサブウィンドウで開く
+struct PortraitInkButton: View {
+    @Environment(StudioState.self) private var state
+
+    var body: some View {
+        let open = state.openWindow == .inkStone
+        let low = state.isInkLow
+        Button { state.toggleWindow(.inkStone) } label: {
+            HStack(spacing: 10) {
+                // 墨残量（小さなゲージと数字）
+                HStack(spacing: 6) {
+                    Text(low ? "⚠️" : "💧")
+                        .font(.system(size: 14))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(rgb: 40, 44, 54))
+                        Capsule()
+                            .fill(low ? Theme.lowInk : Color(rgb: 110, 160, 230))
+                            .frame(width: 44 * state.inkAmount)
+                    }
+                    .frame(width: 44, height: 6)
+                    Text("\(Int((state.inkAmount * 100).rounded()))%")
+                        .font(.system(size: 14, weight: .bold).monospacedDigit())
+                        .foregroundStyle(low ? Color(rgb: 255, 140, 140) : Theme.text)
+                }
+                Rectangle().fill(Theme.panelBorder).frame(width: 1, height: 22)
+                Text("硯")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(open ? .white : Theme.text)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .panelBox(background: open ? Theme.activeBg : Theme.panel,
+                      border: open ? Theme.activeBorder : (low ? Theme.lowInk : Theme.panelBorder), radius: 22)
+        }
+        .accessibilityLabel("硯。墨残量 \(Int((state.inkAmount * 100).rounded()))%")
+    }
+}
+
+// 縦向きでサブウィンドウとして開く硯。墨残量のバッジ（なぞって調整）と、墨池・磨り面
+struct PortraitInkStoneWindow: View {
+    @Environment(StudioState.self) private var state
+
+    var body: some View {
+        SubWindow(title: "硯", width: 320, onClose: state.closeWindow) {
+            VStack(spacing: 12) {
+                InkBadge()
+                InkStone()
+                    .frame(height: 300)
+            }
+        }
     }
 }
 
