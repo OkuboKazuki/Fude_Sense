@@ -1,22 +1,23 @@
-// xcode: set sdk=iOS
-
 import SwiftUI
 
-// 仮の最初の画面。iPad 版の画面はここから作っていく。
+// タイトル画面と書く画面を切り替える
 struct ContentView: View {
+    @Environment(StudioState.self) private var state
+
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Fude Sense")
-                .font(.system(size: 48, weight: .bold, design: .serif))
-            Text("iPad 版（準備中）")
-                .font(.title3)
-                .foregroundStyle(.secondary)
+        Group {
+            switch state.screen {
+            case .title: TitleView()
+            case .studio: StudioView()
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.97, green: 0.95, blue: 0.90))
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
     }
 }
 
-#Preview {
-    ContentView()
+#Preview("書く画面") {
+    let state = StudioState()
+    state.screen = .studio
+    return ContentView().environment(state)
 }
