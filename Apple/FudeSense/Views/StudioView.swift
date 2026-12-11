@@ -5,8 +5,9 @@ import SwiftUI
 // iPad での配置（Windows 版からの変更点）
 // - 横向き: 左にメニュー、中央に半紙、右に硯パネル。Windows 版はメニューが半紙に重なる
 //   浮いたパネルだが、iPad は画面が小さいので、メニューを開くと半紙が右へずれる。
-// - 縦向き: 中央に半紙、下にボタン。左上の「機能」ボタンと、右上の墨残量と「硯」のボタンを
-//   タップすると、それぞれ半紙の上にサブウィンドウとして開く（同時に開くのは 1 つだけ）。
+// - 縦向き: 中央に半紙、下に「筆跡をすべて消す」。左上の「機能」ボタンと、右上の墨残量と
+//   「硯」のボタンをタップすると、それぞれ半紙の上にサブウィンドウとして開く（同時に開くのは 1 つだけ）。
+//   一画戻す・一画復元は硯のサブウィンドウに入れる。
 struct StudioView: View {
     @Environment(StudioState.self) private var state
 
@@ -50,7 +51,7 @@ struct StudioView: View {
                             }
                         }
                         InkStonePanel(arrangement: .horizontal)
-                            .frame(height: 160)
+                            .frame(height: 90)
                             .background(Color.black.opacity(0.18))
                     }
                 }

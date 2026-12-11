@@ -1,8 +1,8 @@
 import SwiftUI
 
 // 右の硯パネル。Windows 版の InkStoneView.cpp にあたる。
-// 横向きでは右に縦に並べる。縦向きでは、墨残量と硯は右上のボタンから開くサブウィンドウに移し、
-// 画面の下にはボタンだけを横に並べる。
+// 横向きでは右に縦に並べる。縦向きでは、墨残量・硯・一画戻す・一画復元は右上のボタンから開く
+// サブウィンドウに移し、画面の下には「筆跡をすべて消す」だけを置く。
 struct InkStonePanel: View {
     enum Arrangement { case vertical, horizontal }
 
@@ -20,20 +20,29 @@ struct InkStonePanel: View {
             }
             .padding(16)
         case .horizontal:
-            VStack(spacing: 10) {
-                buttons
-            }
-            .padding(16)
+            clearButton
+                .padding(16)
         }
     }
 
     @ViewBuilder
     private var buttons: some View {
+        UndoRedoButtons()
+        clearButton
+    }
+
+    private var clearButton: some View {
+        StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
+    }
+}
+
+// 一画戻す・一画復元。横向きは硯パネル、縦向きは硯のサブウィンドウに置く
+struct UndoRedoButtons: View {
+    var body: some View {
         HStack(spacing: 10) {
             StoneButton(label: "↩ 一画戻す", enabled: false) {}
             StoneButton(label: "↪ 一画復元", enabled: false) {}
         }
-        StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
     }
 }
 
@@ -75,7 +84,8 @@ struct PortraitInkButton: View {
     }
 }
 
-// 縦向きでサブウィンドウとして開く硯。墨残量のバッジ（なぞって調整）と、墨池・磨り面
+// 縦向きでサブウィンドウとして開く硯。墨残量のバッジ（なぞって調整）、墨池・磨り面、
+// 一画戻す・一画復元をまとめる
 struct PortraitInkStoneWindow: View {
     @Environment(StudioState.self) private var state
 
@@ -85,6 +95,7 @@ struct PortraitInkStoneWindow: View {
                 InkBadge()
                 InkStone()
                     .frame(height: 300)
+                UndoRedoButtons()
             }
         }
     }
