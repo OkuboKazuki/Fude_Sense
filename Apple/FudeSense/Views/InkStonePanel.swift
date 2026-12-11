@@ -40,7 +40,6 @@ struct InkStonePanel: View {
             StoneButton(label: "↪ 一画復元", enabled: false) {}
         }
         StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
-        StoneButton(label: "🖼️ 紙を大きくする") { state.isPaperOnly = true }
     }
 }
 

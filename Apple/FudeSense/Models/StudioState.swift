@@ -161,8 +161,7 @@ final class StudioState {
     // 硯
     var inkAmount: Double = 1.0
 
-    // 表示
-    var isPaperOnly = false
+    // 全消しの確認
     var showClearConfirm = false
 
     // お手本

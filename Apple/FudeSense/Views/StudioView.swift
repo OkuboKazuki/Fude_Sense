@@ -16,9 +16,7 @@ struct StudioView: View {
             ZStack {
                 DeskBackground()
 
-                if state.isPaperOnly {
-                    PaperOnlyView()
-                } else if landscape {
+                if landscape {
                     HStack(alignment: .top, spacing: 0) {
                         FloatingMenuView()
                             .padding([.leading, .top, .bottom], 16)
@@ -46,29 +44,6 @@ struct StudioView: View {
             Button("消す", role: .destructive) {}
         } message: {
             Text("この操作は一画戻すで元に戻せます。")
-        }
-    }
-}
-
-// 紙を大きくする表示。メニューと硯パネルを隠し、半紙を画面いっぱいに出す。
-// Windows 版は半紙を横に倒すが、iPad は端末ごと回せるので、半紙は立てたまま広げる。
-struct PaperOnlyView: View {
-    @Environment(StudioState.self) private var state
-
-    var body: some View {
-        HStack(spacing: 0) {
-            PaperView(feltPadding: 8)
-            VStack(spacing: 12) {
-                StoneButton(label: "通常表示に戻る") { state.isPaperOnly = false }
-                Spacer()
-                StoneButton(label: "墨を補充（残り \(Int(state.inkAmount * 100))%）") {
-                    state.inkAmount = min(1, state.inkAmount + 0.3)
-                }
-                StoneButton(label: "筆跡を消す", style: .danger) { state.showClearConfirm = true }
-            }
-            .padding(12)
-            .frame(width: 180)
-            .background(Theme.felt)
         }
     }
 }
