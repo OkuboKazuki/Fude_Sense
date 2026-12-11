@@ -1,24 +1,18 @@
 import SwiftUI
 
-// 左のメニュー。Windows 版の FloatingMenuView.cpp・AnalysisView.cpp にあたる。
+// 左のメニュー（横向き）。Windows 版の FloatingMenuView.cpp・AnalysisView.cpp にあたる。
 struct FloatingMenuView: View {
     @Environment(StudioState.self) private var state
-    // true: 画面の高さいっぱいに伸ばす（横向き）。false: 中身の高さだけ（縦向き。半紙を隠しすぎないため）
-    var fillsHeight = true
 
     var body: some View {
         if state.isMenuOpen {
             VStack(spacing: 12) {
-                header
-                if fillsHeight {
-                    ScrollView {
-                        tabContent
-                            .padding(.bottom, 8)
-                    }
-                    .scrollIndicators(.hidden)
-                } else {
-                    tabContent
+                MenuTabBar(showsCollapse: true)
+                ScrollView {
+                    MenuTabContent()
+                        .padding(.bottom, 8)
                 }
+                .scrollIndicators(.hidden)
             }
             .padding(14)
             .frame(width: 380)
@@ -30,10 +24,65 @@ struct FloatingMenuView: View {
             }
         }
     }
+}
 
-    private var header: some View {
+// 縦向きの左上。普段は小さなボタンだけを出し、タップすると機能のメニューがサブウィンドウで開く
+struct PortraitMenuButton: View {
+    @Environment(StudioState.self) private var state
+
+    var body: some View {
+        let open = state.openWindow == .menu
+        Button { state.toggleWindow(.menu) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 16, weight: .bold))
+                Text("機能")
+                    .font(.system(size: 15, weight: .bold))
+            }
+            .foregroundStyle(open ? .white : Theme.text)
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .panelBox(background: open ? Theme.activeBg : Theme.panel,
+                      border: open ? Theme.activeBorder : Theme.panelBorder, radius: 22)
+        }
+        .accessibilityLabel("機能のメニュー")
+    }
+}
+
+// 縦向きでサブウィンドウとして開く機能のメニュー
+struct PortraitMenuWindow: View {
+    @Environment(StudioState.self) private var state
+    let maxHeight: CGFloat
+
+    var body: some View {
+        SubWindow(title: "機能", width: 400, onClose: state.closeWindow) {
+            VStack(spacing: 12) {
+                MenuTabBar(showsCollapse: false)
+                // 中身が収まればそのまま、収まらなければスクロールにする
+                ViewThatFits(in: .vertical) {
+                    MenuTabContent()
+                    ScrollView {
+                        MenuTabContent()
+                    }
+                    .scrollIndicators(.hidden)
+                }
+                .frame(maxHeight: maxHeight)
+            }
+        }
+    }
+}
+
+// 🏠 と 5 つのタブ（横向きでは右端に <<< も出す）
+struct MenuTabBar: View {
+    @Environment(StudioState.self) private var state
+    let showsCollapse: Bool
+
+    var body: some View {
         HStack(spacing: 6) {
-            IconButton(label: "🏠") { state.screen = .title }
+            IconButton(label: "🏠") {
+                state.closeWindow()
+                state.screen = .title
+            }
             ForEach(MenuTab.allCases) { tab in
                 Button { state.tab = tab } label: {
                     Text(tab.title)
@@ -44,12 +93,18 @@ struct FloatingMenuView: View {
                                   border: state.tab == tab ? Theme.activeBorder : Theme.cardBorder)
                 }
             }
-            IconButton(label: "<<<") { state.isMenuOpen = false }
+            if showsCollapse {
+                IconButton(label: "<<<") { state.isMenuOpen = false }
+            }
         }
     }
+}
 
-    @ViewBuilder
-    private var tabContent: some View {
+// 選んでいるタブの中身
+struct MenuTabContent: View {
+    @Environment(StudioState.self) private var state
+
+    var body: some View {
         switch state.tab {
         case .brush: BrushTab()
         case .paper: PaperTab()

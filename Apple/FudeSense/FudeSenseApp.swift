@@ -17,11 +17,17 @@ struct FudeSenseApp: App {
     //   -FSStartStudio YES        タイトル画面を飛ばして書く画面から始める
     //   -FSOrientation landscape  横向きで始める
     //   -FSTab otehon             メニューのタブを選んで始める（brush / paper / analysis / save / otehon）
+    //   -FSOpenWindow menu        縦向きのサブウィンドウを開いて始める（menu / inkStone）
     private func applyDebugLaunchOptions() {
         #if DEBUG
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "FSStartStudio") {
             state.screen = .studio
+        }
+        switch defaults.string(forKey: "FSOpenWindow") {
+        case "menu": state.openWindow = .menu
+        case "inkStone": state.openWindow = .inkStone
+        default: break
         }
         switch defaults.string(forKey: "FSTab") {
         case "paper": state.tab = .paper

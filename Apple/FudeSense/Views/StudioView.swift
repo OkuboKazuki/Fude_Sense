@@ -5,7 +5,8 @@ import SwiftUI
 // iPad での配置（Windows 版からの変更点）
 // - 横向き: 左にメニュー、中央に半紙、右に硯パネル。Windows 版はメニューが半紙に重なる
 //   浮いたパネルだが、iPad は画面が小さいので、メニューを開くと半紙が右へずれる。
-// - 縦向き: 中央に半紙、下に硯パネル。メニューは半紙の上に重ねて出す。
+// - 縦向き: 中央に半紙、下に硯パネル。左上の「機能」ボタンをタップすると、
+//   メニューが半紙の上にサブウィンドウとして開く。
 struct StudioView: View {
     @Environment(StudioState.self) private var state
 
@@ -29,8 +30,14 @@ struct StudioView: View {
                     VStack(spacing: 0) {
                         ZStack(alignment: .topLeading) {
                             PaperView()
-                            FloatingMenuView(fillsHeight: false)
+                            PortraitMenuButton()
                                 .padding(16)
+                            SubWindowLayer(isOpen: state.openWindow == .menu,
+                                           alignment: .topLeading,
+                                           onDismiss: state.closeWindow) {
+                                PortraitMenuWindow(maxHeight: geo.size.height * 0.62)
+                                    .padding(.top, 60)
+                            }
                         }
                         InkStonePanel(arrangement: .horizontal)
                             .frame(height: 240)
