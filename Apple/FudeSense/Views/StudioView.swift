@@ -5,7 +5,7 @@ import SwiftUI
 // iPad での配置（Windows 版からの変更点）
 // - 横向き: 左にメニュー、中央に半紙、右に硯パネル。Windows 版はメニューが半紙に重なる
 //   浮いたパネルだが、iPad は画面が小さいので、メニューを開くと半紙が右へずれる。
-// - 縦向き: 中央に半紙、下に「筆跡をすべて消す」。左上の「機能」ボタンと、右上の墨残量と
+// - 縦向き: 半紙を画面いっぱいに広げ、その下に「筆跡をすべて消す」。左上の「機能」ボタンと、右上の墨残量と
 //   「硯」のボタンをタップすると、それぞれ半紙の上にサブウィンドウとして開く（同時に開くのは 1 つだけ）。
 //   一画戻す・一画復元は硯のサブウィンドウに入れる。
 struct StudioView: View {
@@ -23,36 +23,39 @@ struct StudioView: View {
                         FloatingMenuView()
                             .padding([.leading, .top, .bottom], 16)
                         PaperView()
-                        InkStonePanel(arrangement: .vertical)
+                        InkStonePanel()
                             .frame(width: 250)
                             .background(Color.black.opacity(0.18))
                     }
                 } else {
+                    // 上にボタンの帯、その下に半紙を画面いっぱいに広げ、さらに下に「筆跡をすべて消す」を置く。
+                    // 半紙は上下のボタンと重ならないようにする（書いた字がボタンで隠れないため）
                     VStack(spacing: 0) {
-                        ZStack(alignment: .topLeading) {
-                            PaperView()
-                            HStack {
-                                PortraitMenuButton()
-                                Spacer()
-                                PortraitInkButton()
-                            }
-                            .padding(16)
-                            SubWindowLayer(isOpen: state.openWindow == .menu,
-                                           alignment: .topLeading,
-                                           onDismiss: state.closeWindow) {
-                                PortraitMenuWindow(maxHeight: geo.size.height * 0.62)
-                                    .padding(.top, 60)
-                            }
-                            SubWindowLayer(isOpen: state.openWindow == .inkStone,
-                                           alignment: .topTrailing,
-                                           onDismiss: state.closeWindow) {
-                                PortraitInkStoneWindow()
-                                    .padding(.top, 60)
-                            }
+                        HStack {
+                            PortraitMenuButton()
+                            Spacer()
+                            PortraitInkButton()
                         }
-                        InkStonePanel(arrangement: .horizontal)
-                            .frame(height: 90)
-                            .background(Color.black.opacity(0.18))
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        PaperView(feltPadding: 12)
+                        PortraitClearButton()
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 14)
+                    }
+
+                    // サブウィンドウは「筆跡をすべて消す」も含めた画面全体の上に重ねる
+                    SubWindowLayer(isOpen: state.openWindow == .menu,
+                                   alignment: .topLeading,
+                                   onDismiss: state.closeWindow) {
+                        PortraitMenuWindow(maxHeight: geo.size.height * 0.62)
+                            .padding(.top, 60)
+                    }
+                    SubWindowLayer(isOpen: state.openWindow == .inkStone,
+                                   alignment: .topTrailing,
+                                   onDismiss: state.closeWindow) {
+                        PortraitInkStoneWindow()
+                            .padding(.top, 60)
                     }
                 }
             }

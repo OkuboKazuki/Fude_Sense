@@ -1,38 +1,30 @@
 import SwiftUI
 
-// 右の硯パネル。Windows 版の InkStoneView.cpp にあたる。
-// 横向きでは右に縦に並べる。縦向きでは、墨残量・硯・一画戻す・一画復元は右上のボタンから開く
-// サブウィンドウに移し、画面の下には「筆跡をすべて消す」だけを置く。
+// 右の硯パネル（横向き）。Windows 版の InkStoneView.cpp にあたる。
+// 縦向きでは、墨残量・硯・一画戻す・一画復元は右上のボタンから開くサブウィンドウに入れ、
+// 「筆跡をすべて消す」は半紙の下に置く（PortraitClearButton）。
 struct InkStonePanel: View {
-    enum Arrangement { case vertical, horizontal }
-
     @Environment(StudioState.self) private var state
-    let arrangement: Arrangement
 
     var body: some View {
-        switch arrangement {
-        case .vertical:
-            VStack(spacing: 14) {
-                InkBadge()
-                InkStone()
-                    .frame(maxHeight: .infinity)
-                buttons
-            }
-            .padding(16)
-        case .horizontal:
-            clearButton
-                .padding(16)
+        VStack(spacing: 14) {
+            InkBadge()
+            InkStone()
+                .frame(maxHeight: .infinity)
+            UndoRedoButtons()
+            StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
         }
+        .padding(16)
     }
+}
 
-    @ViewBuilder
-    private var buttons: some View {
-        UndoRedoButtons()
-        clearButton
-    }
+// 縦向きの半紙の下に置く「筆跡をすべて消す」
+struct PortraitClearButton: View {
+    @Environment(StudioState.self) private var state
 
-    private var clearButton: some View {
+    var body: some View {
         StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
+            .frame(maxWidth: 420)
     }
 }
 
