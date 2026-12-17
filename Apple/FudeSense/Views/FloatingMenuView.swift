@@ -22,10 +22,8 @@ struct FloatingMenuView: View {
             .frame(width: 380)
             .panelBox(background: Theme.panel, border: Theme.panelBorder, radius: 14)
         } else {
-            HStack(spacing: 8) {
-                IconButton(label: "🏠") { state.screen = .title }
-                IconButton(label: ">>>", width: 64) { state.isMenuOpen = true }
-            }
+            // 閉じているときは >>> だけ。🏠 はメニューを開いたときのタブの並びにだけ出す
+            IconButton(label: ">>>", width: 64) { state.isMenuOpen = true }
         }
     }
 }
