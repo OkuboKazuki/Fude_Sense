@@ -33,17 +33,12 @@ struct PortraitMenuButton: View {
     var body: some View {
         let open = state.openWindow == .menu
         Button { state.toggleWindow(.menu) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 16, weight: .bold))
-                Text("機能")
-                    .font(.system(size: 15, weight: .bold))
-            }
-            .foregroundStyle(open ? .white : Theme.text)
-            .padding(.horizontal, 14)
-            .frame(height: 44)
-            .panelBox(background: open ? Theme.activeBg : Theme.panel,
-                      border: open ? Theme.activeBorder : Theme.panelBorder, radius: 22)
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(open ? .white : Theme.text)
+                .frame(width: 52, height: 52)
+                .panelBox(background: open ? Theme.activeBg : Theme.panel,
+                          border: open ? Theme.activeBorder : Theme.panelBorder, radius: 26)
         }
         .accessibilityLabel("機能のメニュー")
     }
