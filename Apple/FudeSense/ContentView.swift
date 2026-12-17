@@ -2,11 +2,11 @@ import SwiftUI
 
 // タイトル画面と書く画面を切り替える
 struct ContentView: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
 
     var body: some View {
         Group {
-            switch state.screen {
+            switch ui.screen {
             case .title: TitleView()
             case .studio: StudioView()
             }
@@ -17,7 +17,11 @@ struct ContentView: View {
 }
 
 #Preview("書く画面") {
-    let state = StudioState()
-    state.screen = .studio
-    return ContentView().environment(state)
+    let app = AppState()
+    let ui = UIState()
+    ui.screen = .studio
+    return ContentView()
+        .environment(app)
+        .environment(ui)
+        .environment(AppController(app: app, ui: ui))
 }

@@ -2,10 +2,11 @@ import SwiftUI
 
 // 左のメニュー（横向き）。Windows 版の FloatingMenuView.cpp・AnalysisView.cpp にあたる。
 struct FloatingMenuView: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        if state.isMenuOpen {
+        if ui.isMenuOpen {
             VStack(spacing: 12) {
                 MenuTabBar(showsCollapse: true)
                 // 中身が収まればその高さのまま（下に黒い空きを作らない）、収まらなければスクロールにする
@@ -23,17 +24,18 @@ struct FloatingMenuView: View {
             .panelBox(background: Theme.panel, border: Theme.panelBorder, radius: 14)
         } else {
             // 閉じているときは ≡ だけ（縦向きと同じボタン）。🏠 はメニューを開いたときのタブの並びにだけ出す
-            MenuIconButton(isOpen: false) { state.isMenuOpen = true }
+            MenuIconButton(isOpen: false) { controller.openMenu() }
         }
     }
 }
 
 // 縦向きの左上。普段は小さなボタンだけを出し、タップすると機能のメニューがサブウィンドウで開く
 struct PortraitMenuButton: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        MenuIconButton(isOpen: state.openWindow == .menu) { state.toggleWindow(.menu) }
+        MenuIconButton(isOpen: ui.openWindow == .menu) { controller.toggleWindow(.menu) }
     }
 }
 
@@ -57,12 +59,12 @@ struct MenuIconButton: View {
 
 // 縦向きでサブウィンドウとして開く機能のメニュー
 struct PortraitMenuWindow: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppController.self) private var controller
     let maxHeight: CGFloat
 
     var body: some View {
         // 見出しの段に 🏠 と 5 つのタブを置き、どのタブでも同じ並びにする
-        SubWindow(width: 440, onClose: state.closeWindow) {
+        SubWindow(width: 440, onClose: controller.closeWindow) {
             MenuTabBar(showsCollapse: false)
         } content: {
             // 中身が収まればその高さのまま、収まらなければ maxHeight でスクロールにする。
@@ -96,27 +98,27 @@ struct HeightLimit: Layout {
 
 // 🏠 と 5 つのタブ（横向きでは右端に、メニューを閉じる × も出す）
 struct MenuTabBar: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
     let showsCollapse: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             IconButton(label: "🏠") {
-                state.closeWindow()
-                state.screen = .title
+                controller.goToTitle()
             }
             ForEach(MenuTab.allCases) { tab in
-                Button { state.tab = tab } label: {
+                Button { controller.selectTab(tab) } label: {
                     Text(tab.title)
-                        .font(.system(size: 15, weight: state.tab == tab ? .bold : .regular))
-                        .foregroundStyle(state.tab == tab ? .white : Theme.text)
+                        .font(.system(size: 15, weight: ui.tab == tab ? .bold : .regular))
+                        .foregroundStyle(ui.tab == tab ? .white : Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .panelBox(background: state.tab == tab ? Theme.activeBg : Theme.card,
-                                  border: state.tab == tab ? Theme.activeBorder : Theme.cardBorder)
+                        .panelBox(background: ui.tab == tab ? Theme.activeBg : Theme.card,
+                                  border: ui.tab == tab ? Theme.activeBorder : Theme.cardBorder)
                 }
             }
             if showsCollapse {
-                CloseButton { state.isMenuOpen = false }
+                CloseButton { controller.closeMenu() }
             }
         }
     }
@@ -124,10 +126,10 @@ struct MenuTabBar: View {
 
 // 選んでいるタブの中身
 struct MenuTabContent: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
 
     var body: some View {
-        switch state.tab {
+        switch ui.tab {
         case .brush: BrushTab()
         case .paper: PaperTab()
         case .analysis: AnalysisTab()
@@ -167,14 +169,15 @@ struct SectionTitle: View {
 // MARK: - 筆
 
 struct BrushTab: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        @Bindable var state = state
+        @Bindable var app = app
         VStack(spacing: 10) {
             ForEach(BrushKind.allCases) { kind in
-                let active = state.brush == kind
-                Button { state.brush = kind } label: {
+                let active = app.brush == kind
+                Button { controller.selectBrush(kind) } label: {
                     HStack(spacing: 14) {
                         Capsule()
                             .fill(active ? Color(rgb: 110, 195, 255) : Color(rgb: 175, 180, 192))
@@ -203,11 +206,11 @@ struct BrushTab: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Theme.text)
                     Spacer()
-                    Text(String(format: "%.2f (%@)", state.hardness, state.hardnessLabel))
+                    Text(String(format: "%.2f (%@)", app.hardness, app.hardnessLabel))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Theme.accent)
                 }
-                Slider(value: $state.hardness, in: 0.1...2.0)
+                Slider(value: $app.hardness, in: 0.1...2.0)
                 HStack {
                     Text("0.1 (極軟)")
                     Spacer()
@@ -225,7 +228,8 @@ struct BrushTab: View {
 // MARK: - 紙
 
 struct PaperTab: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(AppController.self) private var controller
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
@@ -233,8 +237,8 @@ struct PaperTab: View {
             SectionTitle(text: "下敷き・升目ガイド")
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(GridPattern.allCases) { pattern in
-                    let active = state.gridPattern == pattern
-                    Button { state.gridPattern = pattern } label: {
+                    let active = app.gridPattern == pattern
+                    Button { controller.selectGridPattern(pattern) } label: {
                         VStack(spacing: 2) {
                             Text(pattern.name)
                                 .font(.system(size: 15, weight: .bold))
@@ -254,8 +258,8 @@ struct PaperTab: View {
                 .padding(.top, 6)
             HStack(spacing: 10) {
                 ForEach(GridColorTheme.allCases) { theme in
-                    let active = state.gridColor == theme
-                    Button { state.gridColor = theme } label: {
+                    let active = app.gridColor == theme
+                    Button { controller.selectGridColor(theme) } label: {
                         HStack(spacing: 6) {
                             Rectangle().fill(theme.lineColor).frame(width: 14, height: 3)
                             Text(theme.name)
@@ -275,7 +279,7 @@ struct PaperTab: View {
 // MARK: - 解析（仮の値）
 
 struct AnalysisTab: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
 
     var body: some View {
         VStack(spacing: 12) {
@@ -342,7 +346,7 @@ struct AnalysisTab: View {
             metric("筆圧 (圧)", "0%", Color(rgb: 90, 190, 255))
             metric("高度角 (傾)", "0°", Color(rgb: 240, 200, 80))
             metric("速度 (px/s)", "0", Color(rgb: 240, 200, 80))
-            metric("墨残量", "\(Int(state.inkAmount * 100))%", Theme.textStrong)
+            metric("墨残量", "\(Int(app.inkAmount * 100))%", Theme.textStrong)
             metric("総画数", "0 画", Color(rgb: 200, 140, 255))
         }
         .padding(.vertical, 12)
@@ -429,18 +433,20 @@ struct SaveTab: View {
 // MARK: - 手本
 
 struct OtehonTab: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        @Bindable var state = state
+        @Bindable var app = app
         VStack(spacing: 12) {
-            Button { state.otehonVisible.toggle() } label: {
-                Text(state.otehonVisible ? "✓ お手本表示" : "お手本表示")
+            Button { controller.toggleOtehonVisible() } label: {
+                Text(app.otehonVisible ? "✓ お手本表示" : "お手本表示")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(state.otehonVisible ? .white : Theme.text)
+                    .foregroundStyle(app.otehonVisible ? .white : Theme.text)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .panelBox(background: state.otehonVisible ? Theme.activeBg : Theme.card,
-                              border: state.otehonVisible ? Theme.activeBorder : Theme.cardBorder)
+                    .panelBox(background: app.otehonVisible ? Theme.activeBg : Theme.card,
+                              border: app.otehonVisible ? Theme.activeBorder : Theme.cardBorder)
             }
 
             HStack(alignment: .top, spacing: 12) {
@@ -448,8 +454,8 @@ struct OtehonTab: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 6) {
                         ForEach(OtehonFont.allCases) { font in
-                            let active = state.otehonFont == font
-                            Button { state.otehonFont = font } label: {
+                            let active = app.otehonFont == font
+                            Button { controller.selectOtehonFont(font) } label: {
                                 Text(font.name)
                                     .font(.system(size: 13, weight: active ? .bold : .regular))
                                     .foregroundStyle(active ? .white : Theme.text)
@@ -470,7 +476,7 @@ struct OtehonTab: View {
                 Text("書きたい文字を入力（日本語入力で変換・確定）")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.subText)
-                TextField("例：永字八法", text: $state.otehonText)
+                TextField("例：永字八法", text: $app.otehonText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 18))
                     .foregroundStyle(Theme.textStrong)
@@ -479,11 +485,11 @@ struct OtehonTab: View {
             }
 
             HStack(spacing: 6) {
-                ForEach(Array(state.otehonCandidates.enumerated()), id: \.offset) { _, char in
-                    let active = state.selectedOtehonChar == char
-                    Button { state.selectedOtehonChar = char } label: {
+                ForEach(Array(app.otehonCandidates.enumerated()), id: \.offset) { _, char in
+                    let active = ui.selectedOtehonChar == char
+                    Button { controller.selectOtehonChar(char) } label: {
                         Text(char)
-                            .font(.custom(state.otehonFont.fontName, size: 22))
+                            .font(.custom(app.otehonFont.fontName, size: 22))
                             .foregroundStyle(active ? .white : Theme.textStrong)
                             .frame(width: 38, height: 44)
                             .panelBox(background: active ? Theme.activeBg : Theme.card,
@@ -499,11 +505,11 @@ struct OtehonTab: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Theme.text)
                     Spacer()
-                    Text("\(Int(state.otehonOpacity * 100))%")
+                    Text("\(Int(app.otehonOpacity * 100))%")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Theme.accent)
                 }
-                Slider(value: $state.otehonOpacity, in: 0.05...0.9)
+                Slider(value: $app.otehonOpacity, in: 0.05...0.9)
             }
             .padding(12)
             .panelBox()
@@ -513,16 +519,16 @@ struct OtehonTab: View {
     // 升目のミニマップ。今の下敷きの升目を縮小したもの
     private var cellMap: some View {
         let mapRect = fitHanshi(in: CGRect(x: 0, y: 0, width: 130, height: 150))
-        let grid = GridGeometry(paper: CGRect(origin: .zero, size: mapRect.size), pattern: state.gridPattern)
+        let grid = GridGeometry(paper: CGRect(origin: .zero, size: mapRect.size), pattern: app.gridPattern)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Theme.paper)
             ForEach(Array(grid.cells.enumerated()), id: \.offset) { index, cell in
-                Button { state.toggleOtehon(at: index) } label: {
+                Button { controller.placeOtehon(at: index) } label: {
                     ZStack {
-                        Rectangle().stroke(state.gridColor.lineColor, lineWidth: 1)
-                        if let char = state.otehonPlacement[index] {
+                        Rectangle().stroke(app.gridColor.lineColor, lineWidth: 1)
+                        if let char = app.otehonPlacement[index] {
                             Text(char)
-                                .font(.custom(state.otehonFont.fontName, size: min(cell.width, cell.height) * 0.6))
+                                .font(.custom(app.otehonFont.fontName, size: min(cell.width, cell.height) * 0.6))
                                 .foregroundStyle(.black)
                         } else {
                             Text("\(index + 1)")

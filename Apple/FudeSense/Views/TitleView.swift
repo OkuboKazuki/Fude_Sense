@@ -2,7 +2,7 @@ import SwiftUI
 
 // タイトル画面。Windows 版の TitleView.cpp にあたる。押すと書く画面へ進む。
 struct TitleView: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppController.self) private var controller
     @State private var breathe = false
 
     var body: some View {
@@ -30,7 +30,7 @@ struct TitleView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            withAnimation(.easeInOut(duration: 0.35)) { state.screen = .studio }
+            withAnimation(.easeInOut(duration: 0.35)) { controller.enterStudio() }
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {

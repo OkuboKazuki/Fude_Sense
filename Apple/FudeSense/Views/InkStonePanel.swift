@@ -4,7 +4,7 @@ import SwiftUI
 // 縦向きでは、墨残量・硯・一画戻す・一画復元は右上のボタンから開くサブウィンドウに入れ、
 // 「筆跡をすべて消す」は半紙の下に置く（PortraitClearButton）。
 struct InkStonePanel: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppController.self) private var controller
 
     // 拡大率。1.0 が Windows 版の基準の大きさ（ScreenLayout.cpp）
     let scale: CGFloat
@@ -45,7 +45,7 @@ struct InkStonePanel: View {
             StoneButton(label: "↩ 一画戻す", enabled: false, height: buttonHeight) {}
             StoneButton(label: "↪ 一画復元", enabled: false, height: buttonHeight) {}
             StoneButton(label: "筆跡をすべて消す", style: .danger, height: buttonHeight) {
-                state.showClearConfirm = true
+                controller.requestClearAll()
             }
         }
         .frame(width: stoneWidth)
@@ -55,10 +55,10 @@ struct InkStonePanel: View {
 
 // 縦向きの半紙の下に置く「筆跡をすべて消す」
 struct PortraitClearButton: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        StoneButton(label: "筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
+        StoneButton(label: "筆跡をすべて消す", style: .danger) { controller.requestClearAll() }
             .frame(maxWidth: 420)
     }
 }
@@ -75,12 +75,14 @@ struct UndoRedoButtons: View {
 
 // 縦向きの右上。墨残量を小さく表示し、タップすると硯がサブウィンドウで開く
 struct PortraitInkButton: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        let open = state.openWindow == .inkStone
-        let low = state.isInkLow
-        Button { state.toggleWindow(.inkStone) } label: {
+        let open = ui.openWindow == .inkStone
+        let low = app.isInkLow
+        Button { controller.toggleWindow(.inkStone) } label: {
             HStack(spacing: 10) {
                 // 墨残量（小さなゲージと数字）
                 HStack(spacing: 6) {
@@ -90,10 +92,10 @@ struct PortraitInkButton: View {
                         Capsule().fill(Color(rgb: 40, 44, 54))
                         Capsule()
                             .fill(low ? Theme.lowInk : Color(rgb: 110, 160, 230))
-                            .frame(width: 44 * state.inkAmount)
+                            .frame(width: 44 * app.inkAmount)
                     }
                     .frame(width: 44, height: 6)
-                    Text("\(Int((state.inkAmount * 100).rounded()))%")
+                    Text("\(Int((app.inkAmount * 100).rounded()))%")
                         .font(.system(size: 14, weight: .bold).monospacedDigit())
                         .foregroundStyle(low ? Color(rgb: 255, 140, 140) : Theme.text)
                 }
@@ -107,21 +109,21 @@ struct PortraitInkButton: View {
             .panelBox(background: open ? Theme.activeBg : Theme.panel,
                       border: open ? Theme.activeBorder : (low ? Theme.lowInk : Theme.panelBorder), radius: 22)
         }
-        .accessibilityLabel("硯。墨残量 \(Int((state.inkAmount * 100).rounded()))%")
+        .accessibilityLabel("硯。墨残量 \(Int((app.inkAmount * 100).rounded()))%")
     }
 }
 
 // 縦向きでサブウィンドウとして開く硯。墨残量のバッジ（なぞって調整）、墨池・磨り面、
 // 一画戻す・一画復元をまとめる
 struct PortraitInkStoneWindow: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppController.self) private var controller
     // 硯の拡大率。横向きの硯パネルと同じ値を渡し、同じ大きさで出す
     let scale: CGFloat
 
     var body: some View {
         let stoneWidth = InkStonePanel.baseStoneWidth * scale
         // 見出しの文字は出さず、右上の × だけにする
-        SubWindow(width: stoneWidth + 28, onClose: state.closeWindow) {
+        SubWindow(width: stoneWidth + 28, onClose: controller.closeWindow) {
             Spacer(minLength: 0)
         } content: {
             VStack(spacing: 12) {
@@ -137,18 +139,19 @@ struct PortraitInkStoneWindow: View {
 
 // 墨残量のバッジ。左右になぞると残量を直接変えられる（Windows 版と同じ）
 struct InkBadge: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(AppController.self) private var controller
     var height: CGFloat = 50
 
     var body: some View {
-        let low = state.isInkLow
+        let low = app.isInkLow
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(low ? Color(rgb: 52, 22, 25) : Color(rgb: 24, 28, 36))
                 Capsule()
                     .fill(low ? Color(rgb: 104, 36, 40) : Color(rgb: 38, 64, 104))
-                    .frame(width: max(24, geo.size.width * state.inkAmount))
-                Text("\(low ? "⚠️" : "💧") 墨残量: \(Int((state.inkAmount * 100).rounded()))%")
+                    .frame(width: max(24, geo.size.width * app.inkAmount))
+                Text("\(low ? "⚠️" : "💧") 墨残量: \(Int((app.inkAmount * 100).rounded()))%")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(low ? Color(rgb: 255, 140, 140) : Color(rgb: 225, 235, 250))
                     .frame(maxWidth: .infinity)
@@ -156,7 +159,7 @@ struct InkBadge: View {
             .overlay(Capsule().stroke(low ? Theme.lowInk : Color(rgb: 46, 54, 70), lineWidth: 1))
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                state.inkAmount = min(1, max(0, value.location.x / geo.size.width))
+                controller.setInkAmount(value.location.x / geo.size.width)
             })
         }
         .frame(height: height)
@@ -165,7 +168,8 @@ struct InkBadge: View {
 
 // 硯。上の墨池を押すと墨を補充し、下の磨り面は筆をしごく場所（今は見た目だけ）
 struct InkStone: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
+    @Environment(AppController.self) private var controller
     var body: some View {
         // Windows 版の比率で墨池と磨り面を分ける。
         // 墨池は上から高さの 38% まで、磨り面は 40% から下まで（ScreenLayout.cpp の rInkPool・rInkLand）
@@ -185,7 +189,7 @@ struct InkStone: View {
     private var pool: some View {
         Button {
             withAnimation(.easeOut(duration: 0.25)) {
-                state.inkAmount = min(1, state.inkAmount + 0.3)
+                controller.refillInk()
             }
         } label: {
             GeometryReader { geo in
@@ -193,7 +197,7 @@ struct InkStone: View {
                     RoundedRectangle(cornerRadius: 6).fill(Color(rgb: 10, 11, 14))
                     Rectangle()
                         .fill(Color(rgb: 4, 5, 7))
-                        .frame(height: geo.size.height * state.inkAmount)
+                        .frame(height: geo.size.height * app.inkAmount)
                         .overlay(alignment: .top) {
                             Rectangle().fill(Color(rgb: 80, 110, 150)).frame(height: 2)
                         }

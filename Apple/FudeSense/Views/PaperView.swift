@@ -44,17 +44,17 @@ func fitHanshi(in rect: CGRect) -> CGRect {
 
 // 毛氈と半紙、下敷きの罫線、お手本を描く。墨はまだ描かない。
 struct PaperView: View {
-    @Environment(StudioState.self) private var state
+    @Environment(AppState.self) private var app
     var feltPadding: CGFloat = 18
 
     var body: some View {
         // Canvas の中では状態を直接読まず、値を取り出してから渡す
-        let pattern = state.gridPattern
-        let lineColor = state.gridColor.lineColor
-        let otehonVisible = state.otehonVisible
-        let placement = state.otehonPlacement
-        let fontName = state.otehonFont.fontName
-        let opacity = state.otehonOpacity
+        let pattern = app.gridPattern
+        let lineColor = app.gridColor.lineColor
+        let otehonVisible = app.otehonVisible
+        let placement = app.otehonPlacement
+        let fontName = app.otehonFont.fontName
+        let opacity = app.otehonOpacity
         let pad = feltPadding
 
         Canvas { ctx, size in

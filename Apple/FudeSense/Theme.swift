@@ -76,3 +76,38 @@ struct DeskBackground: View {
             .ignoresSafeArea()
     }
 }
+
+// MARK: - Model の種類の見た目
+// Model（AppEnums.swift）は SwiftUI を読み込まないので、色・線の太さ・書体名はここで持たせる
+
+extension BrushKind {
+    // メニューのカードに描く見本の線の太さ
+    var sampleWidth: CGFloat {
+        switch self {
+        case .small: 2
+        case .medium: 4
+        case .large: 7
+        }
+    }
+}
+
+extension GridColorTheme {
+    var lineColor: Color {
+        switch self {
+        case .red: Color(rgb: 228, 90, 90)
+        case .white: Color(rgb: 220, 222, 230)
+        case .inkGray: Color(rgb: 160, 165, 175)
+        }
+    }
+}
+
+extension OtehonFont {
+    // 仮の書体。アプリに入れてよい書体が決まったら差し替える（REQUIREMENTS_APPLE.md 9 章）
+    var fontName: String {
+        switch self {
+        case .kaisho: "HiraMinProN-W6"
+        case .kyokasho: "HiraMinProN-W3"
+        case .gyosho: "HiraMinProN-W3"
+        }
+    }
+}

@@ -9,10 +9,11 @@ import SwiftUI
 //   「硯」のボタンをタップすると、それぞれ半紙の上にサブウィンドウとして開く（同時に開くのは 1 つだけ）。
 //   一画戻す・一画復元は硯のサブウィンドウに入れる。
 struct StudioView: View {
-    @Environment(StudioState.self) private var state
+    @Environment(UIState.self) private var ui
+    @Environment(AppController.self) private var controller
 
     var body: some View {
-        @Bindable var state = state
+        @Bindable var ui = ui
         GeometryReader { geo in
             let landscape = geo.size.width >= geo.size.height
             ZStack {
@@ -47,15 +48,15 @@ struct StudioView: View {
                     }
 
                     // サブウィンドウは「筆跡をすべて消す」も含めた画面全体の上に重ねる
-                    SubWindowLayer(isOpen: state.openWindow == .menu,
+                    SubWindowLayer(isOpen: ui.openWindow == .menu,
                                    alignment: .topLeading,
-                                   onDismiss: state.closeWindow) {
+                                   onDismiss: controller.closeWindow) {
                         PortraitMenuWindow(maxHeight: geo.size.height * 0.62)
                             .padding(.top, 60)
                     }
-                    SubWindowLayer(isOpen: state.openWindow == .inkStone,
+                    SubWindowLayer(isOpen: ui.openWindow == .inkStone,
                                    alignment: .topTrailing,
-                                   onDismiss: state.closeWindow) {
+                                   onDismiss: controller.closeWindow) {
                         // 硯は横向きと同じ大きさにする（横向きのときの画面の高さ = 短い辺で決める）
                         PortraitInkStoneWindow(
                             scale: InkStonePanel.scale(forHeight: min(geo.size.width, geo.size.height)))
@@ -64,7 +65,7 @@ struct StudioView: View {
                 }
             }
         }
-        .alert("筆跡をすべて消しますか？", isPresented: $state.showClearConfirm) {
+        .alert("筆跡をすべて消しますか？", isPresented: $ui.showClearConfirm) {
             Button("キャンセル", role: .cancel) {}
             Button("消す", role: .destructive) {}
         } message: {

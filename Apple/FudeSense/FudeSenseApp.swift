@@ -1,14 +1,27 @@
 import SwiftUI
 
 // iPad 版 Fude Sense の入口。起動すると ContentView を表示する。
+// Model（AppState）・画面の状態（UIState）・Controller（AppController）を 1 つずつ作り、全部の画面に渡す。
 @main
 struct FudeSenseApp: App {
-    @State private var state = StudioState()
+    @State private var app: AppState
+    @State private var ui: UIState
+    @State private var controller: AppController
+
+    init() {
+        let app = AppState()
+        let ui = UIState()
+        _app = State(initialValue: app)
+        _ui = State(initialValue: ui)
+        _controller = State(initialValue: AppController(app: app, ui: ui))
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(state)
+                .environment(app)
+                .environment(ui)
+                .environment(controller)
                 .onAppear(perform: applyDebugLaunchOptions)
         }
     }
@@ -22,23 +35,23 @@ struct FudeSenseApp: App {
         #if DEBUG
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "FSStartStudio") {
-            state.screen = .studio
+            ui.screen = .studio
         }
         switch defaults.string(forKey: "FSOpenWindow") {
-        case "menu": state.openWindow = .menu
-        case "inkStone": state.openWindow = .inkStone
+        case "menu": ui.openWindow = .menu
+        case "inkStone": ui.openWindow = .inkStone
         default: break
         }
         switch defaults.string(forKey: "FSTab") {
-        case "paper": state.tab = .paper
-        case "analysis": state.tab = .analysis
-        case "save": state.tab = .save
+        case "paper": ui.tab = .paper
+        case "analysis": ui.tab = .analysis
+        case "save": ui.tab = .save
         case "otehon":
-            state.tab = .otehon
+            ui.tab = .otehon
             // お手本の見た目を確かめるための例
-            state.otehonVisible = true
-            state.otehonPlacement = [0: "永", 1: "字", 2: "八", 3: "法"]
-            state.selectedOtehonChar = "永"
+            app.otehonVisible = true
+            app.otehonPlacement = [0: "永", 1: "字", 2: "八", 3: "法"]
+            ui.selectedOtehonChar = "永"
         default: break
         }
         if defaults.string(forKey: "FSOrientation") == "landscape",
