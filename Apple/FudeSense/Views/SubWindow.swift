@@ -4,20 +4,18 @@ import SwiftUI
 // 左上の機能のメニューと、右上の硯（墨池・磨り面・一画戻す・一画復元）が、この枠で開く。
 // 半紙を隠しすぎないよう、同時に開けるのは 1 つだけ（StudioState.openWindow）。
 
-// サブウィンドウの枠。見出し・閉じるボタン・中身を並べる
-struct SubWindow<Content: View>: View {
-    let title: String
+// サブウィンドウの枠。見出し・閉じるボタン・中身を並べる。
+// 見出しには文字（硯）のほか、タブの並び（機能のメニュー）も置ける
+struct SubWindow<Header: View, Content: View>: View {
     var width: CGFloat = 380
     let onClose: () -> Void
+    @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Theme.textStrong)
-                Spacer()
+            HStack(spacing: 8) {
+                header
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .bold))
@@ -33,6 +31,27 @@ struct SubWindow<Content: View>: View {
         .frame(width: width)
         .panelBox(background: Theme.panel, border: Theme.panelBorder, radius: 14)
         .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+    }
+}
+
+extension SubWindow where Header == SubWindowTitle {
+    // 見出しが文字だけのサブウィンドウ
+    init(title: String, width: CGFloat = 380, onClose: @escaping () -> Void,
+         @ViewBuilder content: () -> Content) {
+        self.init(width: width, onClose: onClose,
+                  header: { SubWindowTitle(text: title) }, content: content)
+    }
+}
+
+// サブウィンドウの見出しの文字
+struct SubWindowTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(Theme.textStrong)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

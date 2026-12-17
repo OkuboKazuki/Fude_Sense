@@ -50,10 +50,13 @@ struct PortraitMenuWindow: View {
     let maxHeight: CGFloat
 
     var body: some View {
-        SubWindow(title: "機能", width: 400, onClose: state.closeWindow) {
-            VStack(spacing: 12) {
-                MenuTabBar(showsCollapse: false)
-                // 中身が収まればそのまま、収まらなければスクロールにする
+        // 見出しの段に 🏠 と 5 つのタブを置き、どのタブでも同じ並びにする
+        SubWindow(width: 440, onClose: state.closeWindow) {
+            MenuTabBar(showsCollapse: false)
+        } content: {
+            // 中身が収まればその高さのまま、収まらなければ maxHeight でスクロールにする。
+            // .frame(maxHeight:) は中身が短くても maxHeight まで広がり、上下に空きができるので使わない
+            HeightLimit(maxHeight: maxHeight) {
                 ViewThatFits(in: .vertical) {
                     MenuTabContent()
                     ScrollView {
@@ -61,9 +64,22 @@ struct PortraitMenuWindow: View {
                     }
                     .scrollIndicators(.hidden)
                 }
-                .frame(maxHeight: maxHeight)
             }
         }
+    }
+}
+
+// 高さの上限だけを決める枠。中身が短ければ中身の高さになる
+struct HeightLimit: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = min(proposal.height ?? maxHeight, maxHeight)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 
