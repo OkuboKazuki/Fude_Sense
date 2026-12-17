@@ -35,11 +35,16 @@ iPad 版（`Apple/`、ブランチ `ipad-version`）で行った変更が、技�
 
 ```text
 Apple/FudeSense/
-├── FudeSenseApp.swift        # 入口。状態を作り、開発用の起動オプションを読む
+├── FudeSenseApp.swift        # 入口。Model・画面の状態・Controller を作り、開発用の起動オプションを読む
 ├── ContentView.swift         # タイトル画面と書く画面の切り替え
-├── Theme.swift               # 色（Windows 版と同じ RGB）、パネルの枠、文机の背景
-├── Models/StudioState.swift  # 画面の状態（Windows 版の AppState・UIState にあたる）
+├── Theme.swift               # 色（Windows 版と同じ RGB）、パネルの枠、文机の背景、Model の種類の見た目
+├── Models/                   # [Model] SwiftUI を読み込まないデータ
+│   ├── AppEnums.swift        # 筆・下敷き・罫線の配色・書体の種類（Windows 版の AppEnums.h）
+│   └── AppState.swift        # 筆・紙・墨・お手本のデータ（Windows 版の AppState.h）
+├── Controllers/
+│   └── AppController.swift   # [Controller] 画面の操作（Windows 版の AppController.cpp）
 ├── Views/
+│   ├── UIState.swift         # [View] 画面の状態（Windows 版の UIState.h）
 │   ├── TitleView.swift       # タイトル画面
 │   ├── StudioView.swift      # 書く画面の配置（縦向き・横向き）
 │   ├── PaperView.swift       # 半紙・下敷き・お手本（Canvas で描く）
@@ -51,25 +56,45 @@ Apple/FudeSense/
 
 ---
 
-## 2. 状態の持ち方
+## 2. 状態の持ち方（MVC）
 
-### 2.1 `StudioState`（`@Observable`）
+### 2.1 3 つに分ける
+
+Windows 版と同じ MVC にしている。
+
+| 型 | 層 | 持つもの | Windows 版 |
+|---|---|---|---|
+| `AppState` | Model | 筆・紙・墨・お手本のデータと、そのデータだけで決まる計算 | `Models/AppState.h` |
+| `UIState` | View | どの画面か、開いているタブ・ウィンドウ、確認の表示、選んでいるお手本の候補 | `Views/UIState.h` |
+| `AppController` | Controller | View からの操作を受けて、`AppState` と `UIState` を変える関数 | `Controllers/AppController.cpp` |
 
 ```swift
 @MainActor
 @Observable
-final class StudioState { … }
+final class AppState { … }
 ```
 
-- 画面の状態（どの画面か、開いているタブ、筆、下敷き、墨の残量、お手本など）を 1 つのクラスにまとめる。
-- `@Observable` を付けると、ビューが **実際に読んだ項目だけ** を SwiftUI が追いかけ、その項目が変わったビューだけを描き直す。
+- 3 つとも `@Observable` を付ける。ビューが **実際に読んだ項目だけ** を SwiftUI が追いかけ、その項目が変わったビューだけを描き直す。Controller が「描き直して」と指示する必要はない。
 - `@MainActor` は「画面の処理をするメインスレッドだけで触る」という印。Swift 6 では、これがないと別スレッドから触るコードがコンパイルエラーになる。
+- **Model は SwiftUI を読み込まない**（`import Foundation`・`Observation` だけ）。共通コア（C++）や Mac 版に入れ替えやすくするため。線の色（`GridColorTheme.lineColor`）・書体名（`OtehonFont.fontName`）・見本の線の太さ（`BrushKind.sampleWidth`）のような見た目の値は、`Theme.swift` で Model の型を `extension` して持たせる。
+- `AppController` は `AppState` と `UIState` を参照するだけで、自分では表示に関わる値を持たない。`@Observable` を付けているのは `.environment(...)` で渡すためで、参照には `@ObservationIgnored` を付けて追跡の対象から外している。
 
 ### 2.2 全体への渡し方
 
-- `FudeSenseApp` で `@State private var state = StudioState()` として 1 つだけ作り、`.environment(state)` で全部のビューに渡す。
-- 各ビューは `@Environment(StudioState.self) private var state` で受け取る。引数で順に渡していく必要がない。
-- スライダーなどで値を書き換える（バインディングが要る）ときは、`body` の中で `@Bindable var state = state` としてから `$state.hardness` のように使う。
+```swift
+init() {
+    let app = AppState()
+    let ui = UIState()
+    _app = State(initialValue: app)
+    _ui = State(initialValue: ui)
+    _controller = State(initialValue: AppController(app: app, ui: ui))
+}
+```
+
+- `FudeSenseApp` で 3 つを 1 つずつ作り、`.environment(app)`・`.environment(ui)`・`.environment(controller)` で全部のビューに渡す。Controller は同じ `AppState`・`UIState` を参照する必要があるので、`init` の中で作って渡す。
+- 各ビューは、使うものだけを `@Environment(AppState.self) private var app` のように受け取る。引数で順に渡していく必要がない。
+- ボタンが押されたら `controller.selectBrush(kind)` のように Controller を呼ぶ。View から値を直接書き換えない。
+- 例外として、スライダーや文字の入力欄のように値をそのまま結び付けるだけのものは、`body` の中で `@Bindable var app = app` としてから `$app.hardness` のようにバインドする。これを全部 Controller の関数にすると、関数が増えるだけで得るものがないため。
 
 ### 2.3 サブウィンドウは 1 つの値で持つ
 
@@ -78,7 +103,7 @@ var openWindow: SubWindowKind?   // nil・.menu・.inkStone
 ```
 
 - 「機能のメニューが開いているか」「硯が開いているか」を別々の `Bool` にすると、両方が開いた状態が作れてしまう。1 つの値にすると、**同時に開けるのは 1 つだけ** という決まりが型で守られる。
-- `toggleWindow(_:)` は、同じものをもう一度押すと閉じ、別のものを押すと切り替える。
+- `UIState.openWindow` に持ち、`AppController.toggleWindow(_:)` で変える。同じものをもう一度押すと閉じ、別のものを押すと切り替える。
 
 ---
 
@@ -123,7 +148,7 @@ Color(rgb: 120, 80, 50)
 ### 4.1 Canvas で描く
 
 - 毛氈・半紙・下敷きの罫線・お手本は、ビューを並べるのではなく `Canvas` で直接描く。線や升目の数が多くても、ビューの数が増えないので軽い。
-- `Canvas` の描画の中では `state` を直接読まず、先に `let pattern = state.gridPattern` のように値を取り出してから使う。描画の中で状態を読むと、SwiftUI がどの項目に依存しているかを正しく追えなくなるため。
+- `Canvas` の描画の中では `app` を直接読まず、先に `let pattern = app.gridPattern` のように値を取り出してから使う。描画の中で状態を読むと、SwiftUI がどの項目に依存しているかを正しく追えなくなるため。
 
 ### 4.2 半紙の比率（`fitHanshi`）
 

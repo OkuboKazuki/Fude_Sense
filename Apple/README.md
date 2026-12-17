@@ -97,26 +97,34 @@ Windows 版の画面構成・配色・文言・寸法を受け継ぎつつ、iPa
 
 ## 3. アーキテクチャ
 
-画面は SwiftUI、Pencil の入力は UIKit、墨の描画は Metal、筆・墨・にじみの計算は Windows 版と共通の C++ コアで作ります。
+Windows 版と同じ **MVC + 入力アダプター + 墨のエンジン** の形にしています。画面は SwiftUI、Pencil の入力は UIKit、墨の描画は Metal、筆・墨・にじみの計算は Windows 版と共通の C++ コアで作ります。
 
 ```text
-[ Apple Pencil（UITouch） ]
-            │ (PenInputEvent と同じ形)
-            ▼
-     [ FudeEngine（Swift から呼ぶ窓口） ]
+[ 画面の操作（タップ・スライダー） ]
             │
             ▼
-     [ 共通コア（C++17） ] ──── 筆の計算・墨の消費・かすれ・にじみ（Windows 版から切り出す）
-            │ (画素)
-            ▼
-     [ Metal ] ──── 半紙の上に墨を表示する
+     [ AppController ] ──── 画面の操作を受けて、データと画面の状態を変える
             │
             ▼
-     [ SwiftUI の画面 ] ──── 半紙・下敷き・お手本・メニュー・硯
+     [ AppState（Model）・UIState ] ◀──── 墨の残量などを反映する ────┐
+            │                                                        │
+            ▼                                                        │
+     [ SwiftUI の画面（View） ] ──── AppState・UIState を読んで表示する  │
+            ▲                                                        │
+            │ (墨を表示する)                                           │
+     [ Metal ] ◀── (画素) ── [ 共通コア（C++17） ] ◀── [ FudeEngine ] ◀── [ StrokeController ]
+                              筆の計算・墨・かすれ・にじみ   Swift から呼ぶ窓口    運筆の計算
+                                                                                  ▲
+                                                                                  │ 入力アダプター（PenInputEvent と同じ形に変える）
+                                                                        [ Apple Pencil（UITouch） ]
 ```
 
+下の段の Pencil の流れ（入力アダプター・`StrokeController`・`FudeEngine`・共通コア・Metal）は **［未実装］** です。
+
 - **UI 層（SwiftUI）**: タイトル画面、半紙・下敷き・お手本（`Canvas` で描く）、機能のメニュー、硯、ウィンドウ。部品は縦向きと横向きで共通にし、並べ方だけを向きごとに変える。
-- **状態管理（`StudioState`）**: 筆・紙・墨・お手本・開いているウィンドウなどの画面の状態を 1 つにまとめ、全部の画面に渡す（Windows 版の `AppState`・`UIState` にあたる）。
+- **Model（`Models/`）**: 筆・紙・墨・お手本のデータ（`AppState`）と種類（`AppEnums`）。SwiftUI を読み込まないので、共通コアや Mac 版に入れ替えやすい（Windows 版の `Models/AppState.h`・`AppEnums.h` にあたる）。
+- **View（`Views/`）**: SwiftUI の画面と、開いているタブ・ウィンドウなどの画面の状態（`UIState`）。データを表示し、ボタンが押されたら Controller を呼ぶ（Windows 版の `Views/`・`UIState.h` にあたる）。
+- **Controller（`Controllers/`）**: 画面の操作を受けて、Model と画面の状態を変える（`AppController`。Windows 版の `Controllers/AppController.cpp` にあたる）。Pencil の運筆を扱う `StrokeController` は、Pencil の入力を作るときに足す。
 - **入力層（UIKit）**: **［未実装］** SwiftUI のジェスチャーでは筆圧・傾き・間引かれた点が取れないので、Pencil を受ける部分だけ UIKit で作る。
 - **描画・計算層（Metal・共通コア）**: **［未実装］** 共通の C++ コアを Swift から呼び、その結果を Metal で表示する。
 
@@ -128,12 +136,16 @@ Windows 版の画面構成・配色・文言・寸法を受け継ぎつつ、iPa
 Apple/
 ├── FudeSense.xcodeproj/             # Xcode のプロジェクト（これを開く）
 ├── FudeSense/                       # Swift のソースコード（置くだけでビルドに入る）
-│   ├── FudeSenseApp.swift           # アプリの入口（状態の作成、開発用の起動オプション）
+│   ├── FudeSenseApp.swift           # アプリの入口（Model・画面の状態・Controller の作成、開発用の起動オプション）
 │   ├── ContentView.swift            # タイトル画面と書く画面の切り替え
-│   ├── Theme.swift                  # 色（Windows 版と同じ RGB）、パネルの枠、文机の背景
-│   ├── Models/
-│   │   └── StudioState.swift        # 画面の状態と列挙型（筆・下敷き・罫線の配色・書体など）
-│   ├── Views/
+│   ├── Theme.swift                  # 色（Windows 版と同じ RGB）、パネルの枠、文机の背景、Model の種類の見た目
+│   ├── Models/                      # [Model] データ（SwiftUI を読み込まない）
+│   │   ├── AppEnums.swift           # 筆・下敷き・罫線の配色・書体の種類
+│   │   └── AppState.swift           # 筆・紙・墨・お手本のデータ
+│   ├── Controllers/                 # [Controller] 画面の操作
+│   │   └── AppController.swift      # タブ・ウィンドウの開閉、筆・紙の選択、墨の補充、お手本の配置
+│   ├── Views/                       # [View] SwiftUI の画面
+│   │   ├── UIState.swift            # 画面の状態（どの画面か、開いているタブ・ウィンドウ、確認の表示）
 │   │   ├── TitleView.swift          # タイトル画面
 │   │   ├── StudioView.swift         # 書く画面の配置（縦向き・横向き）
 │   │   ├── PaperView.swift          # 半紙・下敷き・お手本の描画、升目の計算

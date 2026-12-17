@@ -21,10 +21,13 @@
 
 | ファイル | 役割 | Windows 版で近いもの |
 |---|---|---|
-| `FudeSense/FudeSenseApp.swift` | 入口。`StudioState` を作って全体に渡す。開発用の起動オプション | `WacomMT_Scribble.cpp` |
+| `FudeSense/FudeSenseApp.swift` | 入口。`AppState`・`UIState`・`AppController` を作って全体に渡す。開発用の起動オプション | `WacomMT_Scribble.cpp` |
 | `FudeSense/ContentView.swift` | タイトル画面と書く画面の切り替え | `MainView.cpp` |
-| `FudeSense/Theme.swift` | 色、`panelBox`、文机の背景 | `RenderUtils.cpp` |
-| `FudeSense/Models/StudioState.swift` | 画面の状態と列挙型 | `AppState.h`・`UIState.h`・`AppEnums.h` |
+| `FudeSense/Theme.swift` | 色、`panelBox`、文机の背景、Model の種類の見た目（線の色・書体名など） | `RenderUtils.cpp` |
+| `FudeSense/Models/AppEnums.swift` | [Model] 筆・下敷き・罫線の配色・書体の種類 | `Models/AppEnums.h` |
+| `FudeSense/Models/AppState.swift` | [Model] 筆・紙・墨・お手本のデータ | `Models/AppState.h` |
+| `FudeSense/Controllers/AppController.swift` | [Controller] 画面の操作を受けて Model と画面の状態を変える | `Controllers/AppController.cpp` |
+| `FudeSense/Views/UIState.swift` | [View] 画面の状態（どの画面か、開いているタブ・ウィンドウ、確認の表示） | `Views/UIState.h` |
 | `FudeSense/Views/StudioView.swift` | 書く画面の配置（縦向き・横向き） | `ScreenLayout.cpp`・`MainView.cpp` |
 | `FudeSense/Views/PaperView.swift` | 半紙・下敷き・お手本（`Canvas`） | `CanvasView.cpp` |
 | `FudeSense/Views/FloatingMenuView.swift` | 機能のメニュー（タブと中身） | `FloatingMenuView.cpp`・`AnalysisView.cpp` |
@@ -36,10 +39,20 @@
 
 ## 2. 設計の決まり
 
-### 2.1 状態
+### 2.1 MVC
 
-- 画面の状態は `StudioState`（`@MainActor @Observable`）1 つにまとめる。`FudeSenseApp` で 1 つだけ作り、`.environment(state)` で渡す。ビューは `@Environment(StudioState.self)` で受け取る。
-- 値を書き換えるバインディングが要るときは、`body` の中で `@Bindable var state = state` とする。
+Windows 版と同じ MVC に分ける。
+
+| 層 | 置く場所 | 決まり |
+|---|---|---|
+| Model | `Models/`（`AppState`・`AppEnums`） | 筆・紙・墨・お手本のデータと、そのデータだけで決まる計算（`hardnessLabel`、`isInkLow` など）。**SwiftUI を読み込まない**（`import Foundation`・`Observation` だけ）。色・線の太さ・書体名など見た目の値は、`Theme.swift` で Model の型を拡張して持たせる |
+| View | `Views/`（ビューと `UIState`） | 表示するだけ。ボタンなどが押されたら Controller の関数を呼び、Model や `UIState` の値を直接書き換えない。どの画面か・開いているタブ・ウィンドウなど、画面だけの状態は `UIState` に置く |
+| Controller | `Controllers/`（`AppController`） | View からの操作を受けて、Model と `UIState` を変える。SwiftUI は状態が変わると自動で描き直すので、描き直しの指示は出さない |
+
+- **例外**: スライダーや文字の入力欄のように、値をそのまま結び付けるだけのもの（筆の硬さ、お手本の透過度、お手本の文字）は、View から `AppState` にバインドしてよい。確認のウィンドウの表示（`UIState.showClearConfirm`）も `.alert` にバインドしてよい。
+- `AppState`・`UIState`・`AppController`（いずれも `@MainActor @Observable`）は、`FudeSenseApp` で 1 つずつ作り、`.environment(...)` で渡す。ビューは必要なものだけを `@Environment(AppState.self)` などで受け取る。
+- 値を書き換えるバインディングが要るときは、`body` の中で `@Bindable var app = app` とする。
+- 新しい操作を足すときは、まず `AppController` に関数を足し、View からはそれを呼ぶ。Pencil の運筆は、Pencil の入力を作るときに `StrokeController` として分ける（Windows 版と同じ）。
 - 同時に 1 つしか成り立たない状態は、別々の `Bool` にせず 1 つの値（列挙型や Optional）で持つ。例: 縦向きで開いているウィンドウは `openWindow: SubWindowKind?`。
 
 ### 2.2 縦向きと横向き
@@ -60,7 +73,7 @@
 - 中身の高さに上限を付けるとき、`.frame(maxHeight:)` は使わない。中身が短くても上限まで広がり、余白ができる。`HeightLimit`（`FloatingMenuView.swift`）を使う。
 - 中身が収まらないときだけスクロールにするには、`ViewThatFits(in: .vertical) { 中身; ScrollView { 中身 } }` とする。
 - 画像を画面いっぱいに敷くときは、大きさを決めるビュー（`Color` など）の `.overlay` に画像を置き、`.clipped()` で切る（`DeskBackground`）。画像に `.scaledToFill()` をかけてそのまま置くと、配置がはみ出す。
-- `Canvas` の描画の中では `state` を直接読まない。先に `let` で値を取り出してから使う。
+- `Canvas` の描画の中では `app` などの状態を直接読まない。先に `let` で値を取り出してから使う。
 
 ### 2.5 開発用のコード
 
@@ -71,12 +84,12 @@
 ## 3. コードの書き方
 
 1. **命名**: Swift の標準に従う（Windows 版の C++ の決まりとは違う）。
-   - 型（struct・class・enum・protocol）: UpperCamelCase（`StudioState`、`InkStonePanel`）
+   - 型（struct・class・enum・protocol）: UpperCamelCase（`AppState`、`InkStonePanel`）
    - 関数・プロパティ・列挙型の case: lowerCamelCase（`toggleWindow`、`inkAmount`、`.inkStone`）
    - `m_` のような接頭辞は付けない。
 2. **コメント**: 日本語で書く。何をしているかより、**なぜそうしているか**（Windows 版との対応、避けている問題）を書く。型やビューの先頭には、何の部品かと、Windows 版のどのファイルにあたるかを書く。
 3. **並行処理**: 画面の状態と処理は `@MainActor` に置く。Swift 6 のコンパイラの警告・エラーを出したままにしない。
-4. **プレビュー**: 単独で確かめたい部品には `#Preview` を書いてよい（状態が要るものは `.environment(StudioState())` を付ける）。
+4. **プレビュー**: 単独で確かめたい部品には `#Preview` を書いてよい（状態が要るものは、`ContentView.swift` のプレビューのように `AppState`・`UIState`・`AppController` を作って `.environment(...)` で渡す）。
 5. **ファイルの追加**: ソースは `FudeSense/` の中に置く。フォルダ同期（`PBXFileSystemSynchronizedRootGroup`）なので、置くだけでビルドに入り、`project.pbxproj` を書き換える必要はない。
 
 ---
