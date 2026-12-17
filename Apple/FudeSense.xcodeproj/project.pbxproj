@@ -13,7 +13,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		F5000000000000000000B001 /* FudeSense */ = {isa = PBXFileSystemSynchronizedRootGroup; path = FudeSense; sourceTree = "<group>"; };
+		F5000000000000000000B001 /* FudeSense */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FudeSense;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +99,7 @@
 			);
 			mainGroup = F5000000000000000000D001;
 			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
 			productRefGroup = F5000000000000000000D002 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
