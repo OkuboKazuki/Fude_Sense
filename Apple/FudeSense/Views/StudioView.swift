@@ -56,7 +56,9 @@ struct StudioView: View {
                     SubWindowLayer(isOpen: state.openWindow == .inkStone,
                                    alignment: .topTrailing,
                                    onDismiss: state.closeWindow) {
-                        PortraitInkStoneWindow()
+                        // 硯は横向きと同じ大きさにする（横向きのときの画面の高さ = 短い辺で決める）
+                        PortraitInkStoneWindow(
+                            scale: InkStonePanel.scale(forHeight: min(geo.size.width, geo.size.height)))
                             .padding(.top, 60)
                     }
                 }

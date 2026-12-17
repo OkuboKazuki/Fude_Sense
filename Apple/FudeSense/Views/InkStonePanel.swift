@@ -13,7 +13,7 @@ struct InkStonePanel: View {
     static let baseStoneWidth: CGFloat = 210
     private static let baseButtonHeight: CGFloat = 46
     private static let baseSpacing: CGFloat = 12
-    private static let baseBadgeHeight: CGFloat = 34
+    static let baseBadgeHeight: CGFloat = 34
     // 墨残量・硯・ボタン 3 つを縦に並べた高さ
     private static let baseTotalHeight: CGFloat =
         baseBadgeHeight + 8 + baseStoneWidth * 1.34 + 3 * (baseSpacing + baseButtonHeight)
@@ -40,7 +40,7 @@ struct InkStonePanel: View {
             InkBadge(height: Self.baseBadgeHeight * scale)
                 .frame(width: 200 * scale)
                 .padding(.bottom, 8 * scale - spacing)
-            InkStone(windowsProportions: true)
+            InkStone()
                 .frame(width: stoneWidth, height: stoneWidth * 1.34)
             StoneButton(label: "↩ 一画戻す", enabled: false, height: buttonHeight) {}
             StoneButton(label: "↪ 一画復元", enabled: false, height: buttonHeight) {}
@@ -115,13 +115,20 @@ struct PortraitInkButton: View {
 // 一画戻す・一画復元をまとめる
 struct PortraitInkStoneWindow: View {
     @Environment(StudioState.self) private var state
+    // 硯の拡大率。横向きの硯パネルと同じ値を渡し、同じ大きさで出す
+    let scale: CGFloat
 
     var body: some View {
-        SubWindow(title: "硯", width: 320, onClose: state.closeWindow) {
+        let stoneWidth = InkStonePanel.baseStoneWidth * scale
+        // 見出しの文字は出さず、右上の × だけにする
+        SubWindow(width: stoneWidth + 28, onClose: state.closeWindow) {
+            Spacer(minLength: 0)
+        } content: {
             VStack(spacing: 12) {
-                InkBadge()
+                InkBadge(height: InkStonePanel.baseBadgeHeight * scale)
+                    .frame(width: 200 * scale)
                 InkStone()
-                    .frame(height: 300)
+                    .frame(width: stoneWidth, height: stoneWidth * 1.34)
                 UndoRedoButtons()
             }
         }
@@ -159,32 +166,16 @@ struct InkBadge: View {
 // 硯。上の墨池を押すと墨を補充し、下の磨り面は筆をしごく場所（今は見た目だけ）
 struct InkStone: View {
     @Environment(StudioState.self) private var state
-    // true なら Windows 版の比率で墨池と磨り面を分ける（横向き）。
-    // 墨池は上から高さの 38% まで、磨り面は 40% から下まで（ScreenLayout.cpp の rInkPool・rInkLand）
-    var windowsProportions = false
-
     var body: some View {
-        Group {
-            if windowsProportions {
-                GeometryReader { geo in
-                    let h = geo.size.height
-                    VStack(spacing: h * 0.02) {
-                        pool.frame(height: max(0, h * 0.38 - 12))
-                        land.frame(height: max(0, h * 0.60 - 12))
-                    }
-                    .padding(12)
-                }
-            } else {
-                VStack(spacing: 10) {
-                    pool
-                        .frame(maxHeight: .infinity)
-                        .layoutPriority(1)
-                    land
-                        .frame(maxHeight: .infinity)
-                }
-                .padding(12)
-                .frame(minHeight: 160)
+        // Windows 版の比率で墨池と磨り面を分ける。
+        // 墨池は上から高さの 38% まで、磨り面は 40% から下まで（ScreenLayout.cpp の rInkPool・rInkLand）
+        GeometryReader { geo in
+            let h = geo.size.height
+            VStack(spacing: h * 0.02) {
+                pool.frame(height: max(0, h * 0.38 - 12))
+                land.frame(height: max(0, h * 0.60 - 12))
             }
+            .padding(12)
         }
         .background(RoundedRectangle(cornerRadius: 8).fill(Color(rgb: 26, 28, 34)))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(rgb: 48, 52, 62), lineWidth: 1))
