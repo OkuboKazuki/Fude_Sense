@@ -23,8 +23,10 @@ struct StudioView: View {
                         FloatingMenuView()
                             .padding([.leading, .top, .bottom], 16)
                         PaperView()
-                        InkStonePanel()
-                            .frame(width: 250)
+                        // 硯は画面の高さに合わせて大きくし、パネルの幅もそれに合わせる
+                        let stoneScale = InkStonePanel.scale(forHeight: geo.size.height)
+                        InkStonePanel(scale: stoneScale)
+                            .frame(width: InkStonePanel.panelWidth(scale: stoneScale))
                             .background(Color.black.opacity(0.18))
                     }
                 } else {
