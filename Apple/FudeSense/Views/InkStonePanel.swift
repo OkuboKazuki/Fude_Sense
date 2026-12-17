@@ -44,7 +44,7 @@ struct InkStonePanel: View {
                 .frame(width: stoneWidth, height: stoneWidth * 1.34)
             StoneButton(label: "↩ 一画戻す", enabled: false, height: buttonHeight) {}
             StoneButton(label: "↪ 一画復元", enabled: false, height: buttonHeight) {}
-            StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger, height: buttonHeight) {
+            StoneButton(label: "筆跡をすべて消す", style: .danger, height: buttonHeight) {
                 state.showClearConfirm = true
             }
         }
@@ -58,7 +58,7 @@ struct PortraitClearButton: View {
     @Environment(StudioState.self) private var state
 
     var body: some View {
-        StoneButton(label: "🗑️ 筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
+        StoneButton(label: "筆跡をすべて消す", style: .danger) { state.showClearConfirm = true }
             .frame(maxWidth: 420)
     }
 }
