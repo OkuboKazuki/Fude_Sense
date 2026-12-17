@@ -8,11 +8,15 @@ struct FloatingMenuView: View {
         if state.isMenuOpen {
             VStack(spacing: 12) {
                 MenuTabBar(showsCollapse: true)
-                ScrollView {
+                // 中身が収まればその高さのまま（下に黒い空きを作らない）、収まらなければスクロールにする
+                ViewThatFits(in: .vertical) {
                     MenuTabContent()
-                        .padding(.bottom, 8)
+                    ScrollView {
+                        MenuTabContent()
+                            .padding(.bottom, 8)
+                    }
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
             .padding(14)
             .frame(width: 380)
