@@ -16,14 +16,7 @@ struct SubWindow<Header: View, Content: View>: View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
                 header
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: 36, height: 36)
-                        .panelBox(radius: 18)
-                }
-                .accessibilityLabel("閉じる")
+                CloseButton(action: onClose)
             }
             content
         }
@@ -52,6 +45,22 @@ struct SubWindowTitle: View {
             .font(.system(size: 17, weight: .bold))
             .foregroundStyle(Theme.textStrong)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// 閉じる × のボタン。サブウィンドウと、横向きの左のメニューで共通
+struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .frame(width: 36, height: 36)
+                .panelBox(radius: 18)
+        }
+        .accessibilityLabel("閉じる")
     }
 }
 

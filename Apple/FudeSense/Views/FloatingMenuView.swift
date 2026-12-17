@@ -22,8 +22,8 @@ struct FloatingMenuView: View {
             .frame(width: 380)
             .panelBox(background: Theme.panel, border: Theme.panelBorder, radius: 14)
         } else {
-            // 閉じているときは >>> だけ。🏠 はメニューを開いたときのタブの並びにだけ出す
-            IconButton(label: ">>>", width: 64) { state.isMenuOpen = true }
+            // 閉じているときは ≡ だけ（縦向きと同じボタン）。🏠 はメニューを開いたときのタブの並びにだけ出す
+            MenuIconButton(isOpen: false) { state.isMenuOpen = true }
         }
     }
 }
@@ -33,14 +33,23 @@ struct PortraitMenuButton: View {
     @Environment(StudioState.self) private var state
 
     var body: some View {
-        let open = state.openWindow == .menu
-        Button { state.toggleWindow(.menu) } label: {
+        MenuIconButton(isOpen: state.openWindow == .menu) { state.toggleWindow(.menu) }
+    }
+}
+
+// 機能のメニューを開く ≡ のボタン。縦向き（左上）と横向き（メニューを閉じているとき）で共通
+struct MenuIconButton: View {
+    let isOpen: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(open ? .white : Theme.text)
+                .foregroundStyle(isOpen ? .white : Theme.text)
                 .frame(width: 52, height: 52)
-                .panelBox(background: open ? Theme.activeBg : Theme.panel,
-                          border: open ? Theme.activeBorder : Theme.panelBorder, radius: 26)
+                .panelBox(background: isOpen ? Theme.activeBg : Theme.panel,
+                          border: isOpen ? Theme.activeBorder : Theme.panelBorder, radius: 26)
         }
         .accessibilityLabel("機能のメニュー")
     }
@@ -85,7 +94,7 @@ struct HeightLimit: Layout {
     }
 }
 
-// 🏠 と 5 つのタブ（横向きでは右端に <<< も出す）
+// 🏠 と 5 つのタブ（横向きでは右端に、メニューを閉じる × も出す）
 struct MenuTabBar: View {
     @Environment(StudioState.self) private var state
     let showsCollapse: Bool
@@ -107,7 +116,7 @@ struct MenuTabBar: View {
                 }
             }
             if showsCollapse {
-                IconButton(label: "<<<") { state.isMenuOpen = false }
+                CloseButton { state.isMenuOpen = false }
             }
         }
     }
@@ -128,7 +137,7 @@ struct MenuTabContent: View {
     }
 }
 
-// メニューの見出しの小さなボタン（🏠、<<<）
+// メニューの見出しの小さなボタン（🏠）
 struct IconButton: View {
     let label: String
     var width: CGFloat = 44
